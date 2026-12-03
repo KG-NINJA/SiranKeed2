@@ -259,7 +259,7 @@
     camera.position.set(0, 3.0, 15);
     camera.lookAt(0, 0, -28);
 
-    const ambient = new THREE.AmbientLight(0x89f8ff, 0.9);
+    const ambient = new THREE.AmbientLight(0xc4d4ff, 0.9);
     const keyLight = new THREE.DirectionalLight(0xffe38d, 1.2);
     keyLight.position.set(4, 8, 8);
     scene.add(ambient, keyLight);
@@ -576,26 +576,28 @@
       publishJev(observation);
     }
 
-    function createWireMesh(geometry, fillColor, edgeColor, opacity = 0.38) {
+    function createPolygonMesh(geometry, color) {
       const group = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({
-        color: fillColor,
-        transparent: true,
-        opacity,
+      const mat = new THREE.MeshPhongMaterial({
+        color,
+        flatShading: true,
+        shininess: 12,
+        emissive: color,
+        emissiveIntensity: 0.12,
         depthWrite: true
       });
-      const mesh = new THREE.Mesh(geometry, mat);
-      const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(geometry),
-        new THREE.LineBasicMaterial({
-          color: edgeColor,
-          transparent: true,
-          opacity: 0.96,
-          blending: THREE.AdditiveBlending
-        })
-      );
-      group.add(mesh, edges);
+      group.add(new THREE.Mesh(geometry, mat));
       return group;
+    }
+
+    // Solid objects only enter the transparent pass while revealing or fading.
+    function setMaterialOpacity(material, opacity) {
+      const transparent = opacity < 1;
+      if (material.transparent !== transparent) {
+        material.transparent = transparent;
+        material.needsUpdate = true;
+      }
+      material.opacity = opacity;
     }
 
     function addEntity(type, mesh, x, y, z, radius, hp, extra = {}) {
@@ -619,19 +621,19 @@
       mesh.traverse(o => {
         if (o.material && o.material.opacity !== undefined) {
           if (o.userData.baseOpacity === undefined) o.userData.baseOpacity = o.material.opacity;
-          o.material.opacity = o.userData.baseOpacity * t;
+          setMaterialOpacity(o.material, o.userData.baseOpacity * t);
         }
       });
     }
 
     function makePlayer() {
       const ship = new THREE.Group();
-      ship.add(createWireMesh(new THREE.ConeGeometry(0.42, 1.65, 4), 0x07262e, 0x7df5ee, 0.5));
+      ship.add(createPolygonMesh(new THREE.ConeGeometry(0.42, 1.65, 4), 0x7df5ee));
       ship.children[0].rotation.x = Math.PI / 2;
-      const wing = createWireMesh(new THREE.BoxGeometry(2.0, 0.12, 0.42), 0x261f3b, 0xff4f96, 0.35);
+      const wing = createPolygonMesh(new THREE.BoxGeometry(2.0, 0.12, 0.42), 0xff4f96);
       wing.position.z = 0.35;
       ship.add(wing);
-      const tail = createWireMesh(new THREE.BoxGeometry(0.45, 0.48, 0.55), 0x1f2110, 0xe8d77b, 0.34);
+      const tail = createPolygonMesh(new THREE.BoxGeometry(0.45, 0.48, 0.55), 0xe8d77b);
       tail.position.z = 0.9;
       ship.add(tail);
       scene.add(ship);
@@ -639,12 +641,12 @@
       ship.position.set(state.player.x, state.player.y, state.player.z);
     }
 
-    function enemyMesh(color = 0x652020, edge = 0xff5a48) {
+    function enemyMesh(color = 0xff5a48) {
       const g = new THREE.Group();
-      const body = createWireMesh(new THREE.ConeGeometry(0.55, 1.15, 4), color, edge, 0.42);
+      const body = createPolygonMesh(new THREE.ConeGeometry(0.55, 1.15, 4), color);
       body.rotation.x = -Math.PI / 2;
       g.add(body);
-      const wing = createWireMesh(new THREE.BoxGeometry(1.45, 0.1, 0.35), 0x261818, edge, 0.28);
+      const wing = createPolygonMesh(new THREE.BoxGeometry(1.45, 0.1, 0.35), color);
       wing.position.z = -0.05;
       g.add(wing);
       return g;
@@ -652,15 +654,15 @@
 
     function missileMesh() {
       const g = new THREE.Group();
-      const body = createWireMesh(new THREE.ConeGeometry(0.22, 1.45, 6), 0x1f1010, 0xffd060, 0.5);
+      const body = createPolygonMesh(new THREE.ConeGeometry(0.22, 1.45, 6), 0xffd060);
       body.rotation.x = -Math.PI / 2;
       g.add(body);
-      const finA = createWireMesh(new THREE.BoxGeometry(0.75, 0.06, 0.18), 0x2a0606, 0xff2a24, 0.36);
+      const finA = createPolygonMesh(new THREE.BoxGeometry(0.75, 0.06, 0.18), 0xff2a24);
       finA.position.z = 0.55;
       const finB = finA.clone();
       finB.rotation.z = Math.PI / 2;
       g.add(finA, finB);
-      const flame = createWireMesh(new THREE.ConeGeometry(0.18, 0.42, 5), 0x332000, 0xfff0a0, 0.42);
+      const flame = createPolygonMesh(new THREE.ConeGeometry(0.18, 0.42, 5), 0xfff0a0);
       flame.rotation.x = Math.PI / 2;
       flame.position.z = -0.85;
       g.add(flame);
@@ -669,12 +671,12 @@
 
     function monolithMesh() {
       const g = new THREE.Group();
-      const body = createWireMesh(new THREE.BoxGeometry(1.05, 3.8, 0.95), 0x181010, 0xff7777, 0.34);
+      const body = createPolygonMesh(new THREE.BoxGeometry(1.05, 3.8, 0.95), 0xff7777);
       g.add(body);
-      const cap = createWireMesh(new THREE.OctahedronGeometry(0.72, 0), 0x261010, 0xffd060, 0.22);
+      const cap = createPolygonMesh(new THREE.OctahedronGeometry(0.72, 0), 0xffd060);
       cap.position.y = 2.2;
       g.add(cap);
-      const ring = createWireMesh(new THREE.TorusGeometry(0.72, 0.05, 8, 22), 0x111111, 0xff2a24, 0.14);
+      const ring = createPolygonMesh(new THREE.TorusGeometry(0.72, 0.05, 8, 22), 0xff2a24);
       ring.rotation.x = Math.PI / 2;
       ring.position.y = -0.35;
       g.add(ring);
@@ -684,8 +686,8 @@
     function itemMesh(kind) {
       const color = kind === "speed" ? 0x7df5ee : (kind === "shield" ? 0xffd060 : 0xff4f96);
       const g = new THREE.Group();
-      g.add(createWireMesh(new THREE.OctahedronGeometry(0.55, 0), 0x111111, color, 0.28));
-      const ring = createWireMesh(new THREE.TorusGeometry(0.62, 0.06, 8, 22), 0x111111, color, 0.12);
+      g.add(createPolygonMesh(new THREE.OctahedronGeometry(0.55, 0), color));
+      const ring = createPolygonMesh(new THREE.TorusGeometry(0.62, 0.06, 8, 22), color);
       ring.rotation.x = Math.PI / 2;
       g.add(ring);
       return g;
@@ -694,25 +696,25 @@
     function stage2BossPartMesh(kind) {
       const g = new THREE.Group();
       if (kind === "turret") {
-        const base = createWireMesh(new THREE.BoxGeometry(1.8, 1.0, 1.8), 0x260808, 0xfff0a0, 0.5);
-        const dome = createWireMesh(new THREE.OctahedronGeometry(0.9, 0), 0x331000, 0xff4f96, 0.42);
+        const base = createPolygonMesh(new THREE.BoxGeometry(1.8, 1.0, 1.8), 0xfff0a0);
+        const dome = createPolygonMesh(new THREE.OctahedronGeometry(0.9, 0), 0xff4f96);
         dome.position.y = 0.65;
-        const targetRing = createWireMesh(new THREE.TorusGeometry(1.2, 0.08, 8, 28), 0x111111, 0xfff0a0, 0.16);
+        const targetRing = createPolygonMesh(new THREE.TorusGeometry(1.2, 0.08, 8, 28), 0xfff0a0);
         targetRing.rotation.x = Math.PI / 2;
         targetRing.position.y = 0.2;
-        const armorRing = createWireMesh(new THREE.TorusGeometry(0.72, 0.08, 8, 20), 0x111111, 0xff2a24, 0.12);
+        const armorRing = createPolygonMesh(new THREE.TorusGeometry(0.72, 0.08, 8, 20), 0xff2a24);
         armorRing.rotation.y = Math.PI / 2;
         armorRing.position.y = 0.66;
         g.add(base, dome, targetRing, armorRing);
       } else if (kind === "engine") {
-        const pod = createWireMesh(new THREE.BoxGeometry(1.6, 1.1, 2.2), 0x181d26, 0x7df5ee, 0.28);
-        const nozzle = createWireMesh(new THREE.CylinderGeometry(0.34, 0.48, 0.8, 6), 0x071018, 0xff4f96, 0.24);
+        const pod = createPolygonMesh(new THREE.BoxGeometry(1.6, 1.1, 2.2), 0x7df5ee);
+        const nozzle = createPolygonMesh(new THREE.CylinderGeometry(0.34, 0.48, 0.8, 6), 0xff4f96);
         nozzle.rotation.x = Math.PI / 2;
         nozzle.position.z = -1.2;
         g.add(pod, nozzle);
       } else {
-        const plate = createWireMesh(new THREE.BoxGeometry(2.3, 1.2, 0.9), 0x2a1c14, 0xffd060, 0.24);
-        const rib = createWireMesh(new THREE.BoxGeometry(1.8, 0.18, 1.3), 0x110f14, 0xff7777, 0.24);
+        const plate = createPolygonMesh(new THREE.BoxGeometry(2.3, 1.2, 0.9), 0xffd060);
+        const rib = createPolygonMesh(new THREE.BoxGeometry(1.8, 0.18, 1.3), 0xff7777);
         rib.position.z = 0.1;
         g.add(plate, rib);
       }
@@ -721,13 +723,13 @@
 
     function stage2BossCoreMesh() {
       const g = new THREE.Group();
-      const shell = createWireMesh(new THREE.IcosahedronGeometry(1.35, 1), 0x15060a, 0xffd060, 0.42);
-      const axisA = createWireMesh(new THREE.CylinderGeometry(0.22, 0.22, 3.4, 8), 0x141414, 0x7df5ee, 0.28);
+      const shell = createPolygonMesh(new THREE.IcosahedronGeometry(1.35, 1), 0xffd060);
+      const axisA = createPolygonMesh(new THREE.CylinderGeometry(0.22, 0.22, 3.4, 8), 0x7df5ee);
       axisA.rotation.z = Math.PI / 2;
-      const axisB = createWireMesh(new THREE.CylinderGeometry(0.22, 0.22, 3.4, 8), 0x141414, 0xff7777, 0.26);
+      const axisB = createPolygonMesh(new THREE.CylinderGeometry(0.22, 0.22, 3.4, 8), 0xff7777);
       axisB.rotation.x = Math.PI / 2;
-      const ringA = createWireMesh(new THREE.TorusGeometry(1.65, 0.08, 8, 28), 0x111111, 0x7df5ee, 0.14);
-      const ringB = createWireMesh(new THREE.TorusGeometry(1.65, 0.08, 8, 28), 0x111111, 0xff4f96, 0.14);
+      const ringA = createPolygonMesh(new THREE.TorusGeometry(1.65, 0.08, 8, 28), 0x7df5ee);
+      const ringB = createPolygonMesh(new THREE.TorusGeometry(1.65, 0.08, 8, 28), 0xff4f96);
       ringA.rotation.x = Math.PI / 2;
       ringB.rotation.y = Math.PI / 2;
       const glow = new THREE.Mesh(
@@ -741,34 +743,34 @@
     function bossMesh(stageId) {
       if (stageId === 2) {
         const g = new THREE.Group();
-        const keel = createWireMesh(new THREE.BoxGeometry(18.5, 2.2, 68.0), 0x21170f, 0xffd060, 0.18);
+        const keel = createPolygonMesh(new THREE.BoxGeometry(18.5, 2.2, 68.0), 0xffd060);
         g.add(keel);
-        const spine = createWireMesh(new THREE.BoxGeometry(7.4, 2.0, 69.0), 0x181018, 0xff7777, 0.18);
+        const spine = createPolygonMesh(new THREE.BoxGeometry(7.4, 2.0, 69.0), 0xff7777);
         spine.position.y = 1.55;
         g.add(spine);
-        const prow = createWireMesh(new THREE.ConeGeometry(3.4, 10.5, 4), 0x1a2028, 0x7df5ee, 0.28);
+        const prow = createPolygonMesh(new THREE.ConeGeometry(3.4, 10.5, 4), 0x7df5ee);
         prow.rotation.x = -Math.PI / 2;
         prow.position.set(0, 0.2, 38.5);
         g.add(prow);
-        const wingL = createWireMesh(new THREE.BoxGeometry(7.8, 0.75, 26.0), 0x22170d, 0xffd060, 0.14);
+        const wingL = createPolygonMesh(new THREE.BoxGeometry(7.8, 0.75, 26.0), 0xffd060);
         wingL.position.set(-10.6, 0.1, 8.0);
         wingL.rotation.z = -0.12;
         const wingR = wingL.clone();
         wingR.position.x = 10.4;
         wingR.rotation.z = 0.12;
         g.add(wingL, wingR);
-        const rearDeckL = createWireMesh(new THREE.BoxGeometry(6.8, 0.9, 18.0), 0x171412, 0xff4f96, 0.13);
+        const rearDeckL = createPolygonMesh(new THREE.BoxGeometry(6.8, 0.9, 18.0), 0xff4f96);
         rearDeckL.position.set(-5.7, 0.85, -21.0);
         const rearDeckR = rearDeckL.clone();
         rearDeckR.position.x = 5.7;
         g.add(rearDeckL, rearDeckR);
-        const tower = createWireMesh(new THREE.BoxGeometry(4.2, 3.2, 10.5), 0x151822, 0x7df5ee, 0.24);
+        const tower = createPolygonMesh(new THREE.BoxGeometry(4.2, 3.2, 10.5), 0x7df5ee);
         tower.position.set(0, 3.05, -9.5);
         g.add(tower);
-        const runway = createWireMesh(new THREE.BoxGeometry(3.2, 0.12, 58.0), 0x080808, 0x7df5ee, 0.08);
+        const runway = createPolygonMesh(new THREE.BoxGeometry(3.2, 0.12, 58.0), 0x7df5ee);
         runway.position.set(0, 2.68, 2.5);
         g.add(runway);
-        const coreGate = createWireMesh(new THREE.BoxGeometry(4.8, 2.5, 1.1), 0x1a1010, 0xff2a24, 0.18);
+        const coreGate = createPolygonMesh(new THREE.BoxGeometry(4.8, 2.5, 1.1), 0xff2a24);
         coreGate.position.set(0, 5.0, -23.0);
         g.add(coreGate);
         const coreGlow = new THREE.Mesh(
@@ -784,43 +786,41 @@
       }
       const g = new THREE.Group();
       if (stageId === 3) {
-        const core = createWireMesh(new THREE.IcosahedronGeometry(1.75, 1), 0x270428, 0xff3dff, 0.46);
+        const core = createPolygonMesh(new THREE.IcosahedronGeometry(1.75, 1), 0xff3dff);
         const inner = new THREE.Mesh(
           new THREE.SphereGeometry(1.0, 16, 10),
           new THREE.MeshBasicMaterial({ color: 0xff4f96, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
         );
-        const ringA = createWireMesh(new THREE.TorusGeometry(2.35, 0.08, 8, 32), 0x120812, 0x7df5ee, 0.14);
-        const ringB = createWireMesh(new THREE.TorusGeometry(2.85, 0.07, 8, 32), 0x160616, 0xffd060, 0.12);
+        const ringA = createPolygonMesh(new THREE.TorusGeometry(2.35, 0.08, 8, 32), 0x7df5ee);
+        const ringB = createPolygonMesh(new THREE.TorusGeometry(2.85, 0.07, 8, 32), 0xffd060);
         ringA.rotation.x = Math.PI / 2;
         ringB.rotation.y = Math.PI / 2;
-        const nerveA = createWireMesh(new THREE.BoxGeometry(6.6, 0.13, 0.13), 0x210721, 0xff3dff, 0.28);
-        const nerveB = createWireMesh(new THREE.BoxGeometry(0.13, 4.8, 0.13), 0x210721, 0xff3dff, 0.28);
-        const nerveC = createWireMesh(new THREE.BoxGeometry(0.13, 0.13, 5.6), 0x210721, 0x7df5ee, 0.22);
-        const crown = createWireMesh(new THREE.TetrahedronGeometry(1.2), 0x250018, 0xffd060, 0.34);
+        const nerveA = createPolygonMesh(new THREE.BoxGeometry(6.6, 0.13, 0.13), 0xff3dff);
+        const nerveB = createPolygonMesh(new THREE.BoxGeometry(0.13, 4.8, 0.13), 0xff3dff);
+        const nerveC = createPolygonMesh(new THREE.BoxGeometry(0.13, 0.13, 5.6), 0x7df5ee);
+        const crown = createPolygonMesh(new THREE.TetrahedronGeometry(1.2), 0xffd060);
         crown.position.y = 2.0;
         g.add(core, inner, ringA, ringB, nerveA, nerveB, nerveC, crown);
         g.userData.pulseParts = [core, inner, ringA, ringB, nerveA, nerveB, nerveC, crown];
         return g;
       }
-      const color = 0x332210;
-      const edge = 0xffd060;
-      g.add(createWireMesh(new THREE.OctahedronGeometry(2.1, 0), color, edge, 0.4));
-      const core = createWireMesh(new THREE.BoxGeometry(4.5, 0.45, 0.7), 0x170b17, edge, 0.28);
+      g.add(createPolygonMesh(new THREE.OctahedronGeometry(2.1, 0), 0xffd060));
+      const core = createPolygonMesh(new THREE.BoxGeometry(4.5, 0.45, 0.7), 0xffd060);
       g.add(core);
-      const crown = createWireMesh(new THREE.TetrahedronGeometry(1.1), 0x250018, 0x7df5ee, 0.32);
+      const crown = createPolygonMesh(new THREE.TetrahedronGeometry(1.1), 0x7df5ee);
       crown.position.y = 1.7;
       g.add(crown);
       return g;
     }
 
     function asteroidMesh(size) {
-      return createWireMesh(new THREE.DodecahedronGeometry(size, 0), 0x1f1d1b, size > 1.35 ? 0xff8a44 : 0xa9a177, 0.32);
+      return createPolygonMesh(new THREE.DodecahedronGeometry(size, 0), size > 1.35 ? 0xff8a44 : 0xa9a177);
     }
 
     function turretMesh() {
       const g = new THREE.Group();
-      g.add(createWireMesh(new THREE.BoxGeometry(0.95, 0.55, 0.95), 0x16181e, 0x7df5ee, 0.3));
-      const barrel = createWireMesh(new THREE.BoxGeometry(0.18, 0.18, 1.2), 0x241018, 0xff7777, 0.4);
+      g.add(createPolygonMesh(new THREE.BoxGeometry(0.95, 0.55, 0.95), 0x7df5ee));
+      const barrel = createPolygonMesh(new THREE.BoxGeometry(0.18, 0.18, 1.2), 0xff7777);
       barrel.position.z = 0.7;
       g.add(barrel);
       return g;
@@ -828,13 +828,13 @@
 
     function fleetShipMesh() {
       const g = new THREE.Group();
-      const hull = createWireMesh(new THREE.ConeGeometry(1.55, 7.4, 4), 0x111d27, 0x7df5ee, 0.25);
+      const hull = createPolygonMesh(new THREE.ConeGeometry(1.55, 7.4, 4), 0x7df5ee);
       hull.rotation.x = Math.PI / 2;
       g.add(hull);
-      const deck = createWireMesh(new THREE.BoxGeometry(5.4, 0.5, 1.65), 0x211f13, 0xe8d77b, 0.22);
+      const deck = createPolygonMesh(new THREE.BoxGeometry(5.4, 0.5, 1.65), 0xe8d77b);
       deck.position.z = 0.85;
       g.add(deck);
-      const leftWing = createWireMesh(new THREE.BoxGeometry(4.8, 0.24, 1.0), 0x101827, 0xff4f96, 0.18);
+      const leftWing = createPolygonMesh(new THREE.BoxGeometry(4.8, 0.24, 1.0), 0xff4f96);
       leftWing.position.set(-3.4, -0.1, 0.3);
       leftWing.rotation.z = -0.15;
       g.add(leftWing);
@@ -842,10 +842,10 @@
       rightWing.position.x = 3.4;
       rightWing.rotation.z = 0.15;
       g.add(rightWing);
-      const bridge = createWireMesh(new THREE.OctahedronGeometry(0.85, 0), 0x23120e, 0xffd060, 0.28);
+      const bridge = createPolygonMesh(new THREE.OctahedronGeometry(0.85, 0), 0xffd060);
       bridge.position.set(0, 0.85, 0.2);
       g.add(bridge);
-      const gunLeft = createWireMesh(new THREE.BoxGeometry(0.18, 0.18, 1.35), 0x07262e, 0x7df5ee, 0.34);
+      const gunLeft = createPolygonMesh(new THREE.BoxGeometry(0.18, 0.18, 1.35), 0x7df5ee);
       gunLeft.position.set(-1.2, -0.55, 2.65);
       const gunRight = gunLeft.clone();
       gunRight.position.x = 1.2;
@@ -881,34 +881,46 @@
     }
 
     function buildBaseTunnel() {
-      const mat = new THREE.LineBasicMaterial({ color: 0xff4f96, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending });
-      const ribMat = new THREE.LineBasicMaterial({ color: 0x7df5ee, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending });
       const group = new THREE.Group();
+      const positions = [];
+      const colors = [];
+      // Keep opaque walls outside the full movement envelope and turret lanes.
+      const radiusX = 11;
+      const radiusY = 7.5;
+      const wallColors = [0x283c65, 0x35426a, 0x403653, 0x293654];
+      const addPanel = (a, b, z1, z2, hex) => {
+        const color = new THREE.Color(hex);
+        const corners = [
+          [Math.cos(a) * radiusX, Math.sin(a) * radiusY, z1],
+          [Math.cos(b) * radiusX, Math.sin(b) * radiusY, z1],
+          [Math.cos(b) * radiusX, Math.sin(b) * radiusY, z2],
+          [Math.cos(a) * radiusX, Math.sin(a) * radiusY, z2]
+        ];
+        for (const index of [0, 1, 2, 0, 2, 3]) {
+          positions.push(...corners[index]);
+          colors.push(color.r, color.g, color.b);
+        }
+      };
       for (let z = -136; z < 18; z += 8) {
-        const pts = [];
-        for (let i = 0; i <= 8; i++) {
+        for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-          pts.push(new THREE.Vector3(Math.cos(a) * 6.4, Math.sin(a) * 4.15, z));
-        }
-        group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
-        if (z % 16 === 0) {
-          for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-            group.add(new THREE.Line(
-              new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, z), new THREE.Vector3(Math.cos(a) * 6.4, Math.sin(a) * 4.15, z)]),
-              ribMat
-            ));
-          }
+          const b = ((i + 1) / 8) * Math.PI * 2 + Math.PI / 8;
+          addPanel(a, b, z, z + 7.84, wallColors[i % wallColors.length]);
+          addPanel(a, b, z + 7.84, z + 8, i % 2 ? 0x7df5ee : 0xff4f96);
         }
       }
-      for (const x of [-6.4, 6.4]) {
-        for (const y of [-4.15, 4.15]) {
-          group.add(new THREE.Line(
-            new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, y, 8), new THREE.Vector3(x, y, -120)]),
-            mat
-          ));
-        }
-      }
+      // Batch the opaque walls and colored panel seams into one draw call.
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
+      const walls = new THREE.Mesh(geometry, new THREE.MeshPhongMaterial({
+        vertexColors: true,
+        flatShading: true,
+        shininess: 8,
+        side: THREE.DoubleSide
+      }));
+      group.add(walls);
       group.userData.tunnelScroll = true;
       group.userData.scrollSpan = 8;
       scene.add(group);
@@ -1008,7 +1020,7 @@
       const shotCount = state.shotLevel >= 3 ? 3 : 2;
       const dxs = shotCount === 3 ? [-0.42, 0, 0.42] : [-0.32, 0.32];
       for (const dx of dxs) {
-        const mesh = createWireMesh(new THREE.BoxGeometry(0.08, 0.08, 0.9), 0x7df5ee, 0xffffff, 0.8);
+        const mesh = createPolygonMesh(new THREE.BoxGeometry(0.08, 0.08, 0.9), 0xffffff);
         mesh.position.set(p.x + dx, p.y + 0.08, p.z - 1.1);
         scene.add(mesh);
         bullets.push({ type: "bullet", mesh, x: p.x + dx, y: p.y + 0.08, z: p.z - 1.1, vz: -44, radius: 0.18, age: 0, dmg: state.shotLevel >= 2 ? 2 : 1 });
@@ -1018,7 +1030,7 @@
 
     function enemyFire(e) {
       if (enemyBullets.length >= 80) return;
-      const mesh = createWireMesh(new THREE.SphereGeometry(0.16, 6, 4), 0xff3322, 0xffdd88, 0.9);
+      const mesh = createPolygonMesh(new THREE.SphereGeometry(0.16, 6, 4), 0xffdd88);
       mesh.position.set(e.x, e.y, e.z + 0.7);
       scene.add(mesh);
       enemyBullets.push({ type: "enemyBullet", mesh, x: e.x, y: e.y, z: e.z + 0.7, vz: 20, radius: 0.25, age: 0 });
@@ -1027,7 +1039,7 @@
     function fireVolcanicCoreShot(core) {
       if (enemyBullets.length >= 80) return;
       const targetX = state.player?.x || 0;
-      const mesh = createWireMesh(new THREE.SphereGeometry(0.34, 8, 6), 0x321008, 0xffd060, 0.86);
+      const mesh = createPolygonMesh(new THREE.SphereGeometry(0.34, 8, 6), 0xffd060);
       mesh.position.set(core.x, core.y + 0.5, core.z + 0.4);
       scene.add(mesh);
       enemyBullets.push({
@@ -1206,8 +1218,8 @@
       const side = Math.random() < 0.5 ? -1 : 1;
       const rows = Math.random() < 0.45 ? 2 : 1;
       for (let i = 0; i < rows; i++) {
-        const mesh = createWireMesh(new THREE.BoxGeometry(2.2 + Math.random() * 0.8, 2.4 + Math.random() * 1.4, 1.0), 0x170b17, 0xff4f96, 0.28);
-        const warning = createWireMesh(new THREE.BoxGeometry(2.6, 0.14, 1.1), 0x2a0505, 0xffd060, 0.3);
+        const mesh = createPolygonMesh(new THREE.BoxGeometry(2.2 + Math.random() * 0.8, 2.4 + Math.random() * 1.4, 1.0), 0xff4f96);
+        const warning = createPolygonMesh(new THREE.BoxGeometry(2.6, 0.14, 1.1), 0xffd060);
         warning.position.y = 0.95;
         mesh.add(warning);
         addEntity("baseWall", mesh, side * (1.4 + i * 2.2), -2.4 + Math.random() * 4.8, z - i * 5.2, 1.55, 99, {
@@ -1333,7 +1345,7 @@
     function spawnFallingBossPartDebris(part) {
       for (let i = 0; i < 18; i++) {
         const geo = Math.random() < 0.5 ? new THREE.TetrahedronGeometry(0.34 + Math.random() * 0.28) : new THREE.BoxGeometry(0.55, 0.18, 0.75);
-        const mesh = createWireMesh(geo, 0x221409, part.partKind === "engine" ? 0x7df5ee : 0xffd060, 0.42);
+        const mesh = createPolygonMesh(geo, part.partKind === "engine" ? 0x7df5ee : 0xffd060);
         mesh.position.set(part.x + (Math.random() - 0.5) * 1.8, part.y + (Math.random() - 0.5) * 1.1, part.z + (Math.random() - 0.5) * 1.8);
         scene.add(mesh);
         debris.push({
@@ -1359,7 +1371,7 @@
         const geo = Math.random() < 0.55
           ? new THREE.TetrahedronGeometry(0.24 + Math.random() * 0.48)
           : new THREE.BoxGeometry(0.44 + Math.random() * 0.82, 0.14 + Math.random() * 0.32, 0.68 + Math.random() * 1.35);
-        const mesh = createWireMesh(geo, 0x221409, Math.random() < 0.5 ? 0xffd060 : 0xff2a24, 0.48);
+        const mesh = createPolygonMesh(geo, Math.random() < 0.5 ? 0xffd060 : 0xff2a24);
         const x = boss.x + (Math.random() - 0.5) * 28;
         const y = boss.y + Math.random() * 10.5;
         const z = boss.z + (Math.random() - 0.5) * 64;
@@ -1393,7 +1405,7 @@
           const geo = Math.random() < 0.5
             ? new THREE.TetrahedronGeometry(0.18 + Math.random() * 0.34)
             : new THREE.BoxGeometry(0.32 + Math.random() * 0.62, 0.1 + Math.random() * 0.2, 0.38 + Math.random() * 0.9);
-          const mesh = createWireMesh(geo, 0x180c08, Math.random() < 0.5 ? 0xffd060 : 0xff2a24, 0.55);
+          const mesh = createPolygonMesh(geo, Math.random() < 0.5 ? 0xffd060 : 0xff2a24);
           mesh.position.set(
             world.x + (Math.random() - 0.5) * 2.4,
             world.y + (Math.random() - 0.5) * 1.5,
@@ -1500,7 +1512,7 @@
 
     function showBossLaserSource(boss) {
       const group = new THREE.Group();
-      const ring = createWireMesh(new THREE.TorusGeometry(2.1, 0.09, 8, 32), 0x260000, 0xff2a24, 0.22);
+      const ring = createPolygonMesh(new THREE.TorusGeometry(2.1, 0.09, 8, 32), 0xff2a24);
       ring.rotation.x = Math.PI / 2;
       ring.position.z = 2.55;
       const core = new THREE.Mesh(
@@ -1552,7 +1564,7 @@
       );
       core.rotation.x = Math.PI / 2;
       core.position.z = 20;
-      const muzzle = createWireMesh(new THREE.TorusGeometry(1.55, 0.07, 8, 28), 0x260000, 0xff2a24, 0.22);
+      const muzzle = createPolygonMesh(new THREE.TorusGeometry(1.55, 0.07, 8, 28), 0xff2a24);
       muzzle.rotation.x = Math.PI / 2;
       group.add(beam, core, muzzle);
       group.position.set(boss.x, boss.y, boss.z + 1.8);
@@ -1585,7 +1597,7 @@
       boss.heavyCharging = true;
       boss.heavyCharge = 0.75;
       const group = new THREE.Group();
-      const ring = createWireMesh(new THREE.TorusGeometry(1.9, 0.08, 8, 30), 0x260000, 0xff2a24, 0.22);
+      const ring = createPolygonMesh(new THREE.TorusGeometry(1.9, 0.08, 8, 30), 0xff2a24);
       ring.rotation.x = Math.PI / 2;
       ring.position.z = 2.55;
       const core = new THREE.Mesh(
@@ -1607,7 +1619,7 @@
       while (debris.length > 220 - count && debris.length) removeDebris(debris[0]);
       for (let i = 0; i < count; i++) {
         const geo = Math.random() < 0.5 ? new THREE.TetrahedronGeometry(0.13 * scale) : new THREE.BoxGeometry(0.18 * scale, 0.1 * scale, 0.16 * scale);
-        const mesh = createWireMesh(geo, 0x221409, color, 0.5);
+        const mesh = createPolygonMesh(geo, color);
         mesh.position.set(x, y, z);
         scene.add(mesh);
         debris.push({
@@ -1637,7 +1649,7 @@
           ? new THREE.TetrahedronGeometry(0.16 * chunkScale)
           : new THREE.BoxGeometry(0.22 * chunkScale, 0.12 * chunkScale, 0.34 * chunkScale);
         const color = Math.random() < 0.52 ? 0x7df5ee : (Math.random() < 0.5 ? 0xe8d77b : 0xff4f96);
-        const mesh = createWireMesh(geo, 0x14100d, color, 0.46);
+        const mesh = createPolygonMesh(geo, color);
         const sx = (Math.random() - 0.5) * 34;
         const sy = (Math.random() - 0.5) * 17;
         const sz = (Math.random() - 0.5) * 24;
@@ -1718,7 +1730,7 @@
       );
       core.rotation.x = Math.PI / 2;
       core.position.copy(beam.position);
-      const ring = createWireMesh(new THREE.TorusGeometry(2.6, 0.08, 8, 28), 0x2a0505, 0xff2a24, 0.16);
+      const ring = createPolygonMesh(new THREE.TorusGeometry(2.6, 0.08, 8, 28), 0xff2a24);
       ring.position.set(pos.x + shot.x, pos.y + shot.y, pos.z + 4.2);
       ring.rotation.x = Math.PI / 2;
       laser.add(beam, core, ring);
@@ -1740,7 +1752,7 @@
       for (let i = 0; i < 72; i++) {
         const target = targets[i % targets.length];
         const gunX = gunOffsets[i % 2];
-        const mesh = createWireMesh(new THREE.BoxGeometry(0.13, 0.13, 2.15), 0xfff0a0, 0xffffff, 0.96);
+        const mesh = createPolygonMesh(new THREE.BoxGeometry(0.13, 0.13, 2.15), 0xffffff);
         const jitterX = (Math.random() - 0.5) * 0.7;
         const jitterY = (Math.random() - 0.5) * 0.45;
         mesh.position.set(pos.x + gunX, pos.y + 0.45 + (i % 3) * 0.03, pos.z - 0.7 - (i % 7) * 0.09);
@@ -1857,19 +1869,11 @@
       const ship = fleetShipMesh();
       ship.scale.setScalar(0.46);
       ship.rotation.x = -0.08;
-      const planet = new THREE.Mesh(
-        new THREE.SphereGeometry(8.5, 18, 12),
-        new THREE.MeshBasicMaterial({ color: 0x2b0f33, transparent: true, opacity: 0.78 })
-      );
-      const planetWire = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.SphereGeometry(8.7, 12, 8)),
-        new THREE.LineBasicMaterial({ color: 0xff4f96, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
-      );
+      const planet = createPolygonMesh(new THREE.IcosahedronGeometry(8.5, 1), 0xad4f96);
       planet.position.set(0, -4.2, -42);
-      planetWire.position.copy(planet.position);
-      group.add(planet, planetWire, ship);
+      group.add(planet, ship);
       scene.add(group);
-      effects.push({ type: "escapeEndingMovie", mesh: group, ship, planet, planetWire, age: 0, ttl: 7.4, exploded: false, realTime: true });
+      effects.push({ type: "escapeEndingMovie", mesh: group, ship, planet, age: 0, ttl: 7.4, exploded: false, realTime: true });
       tone(440, 0.18, "triangle", 0.05);
     }
 
@@ -2411,7 +2415,7 @@
         d.mesh.rotation.z += d.rot.z * dt;
         const fade = Math.max(0, 1 - d.age / d.ttl);
         d.mesh.traverse(o => {
-          if (o.material) o.material.opacity = Math.min(o.material.opacity, fade);
+          if (o.material) setMaterialOpacity(o.material, Math.min(o.material.opacity, fade));
         });
         if (d.age > d.ttl) d.dead = true;
       }
@@ -2433,7 +2437,7 @@
           const fade = Math.max(0, 1 - effect.age / effect.ttl);
           effect.mesh.rotation.z += dt * 2.6;
           effect.mesh.traverse(o => {
-            if (o.material) o.material.opacity = fade * 0.9;
+            if (o.material) setMaterialOpacity(o.material, fade * 0.9);
           });
           if (effect.age > effect.ttl) effect.dead = true;
         } else if (effect.type === "bossSweepFlash") {
@@ -2450,7 +2454,7 @@
           effect.mesh.scale.set(pulse, pulse, 1);
           effect.mesh.rotation.z += dt * 1.8;
           effect.mesh.traverse(o => {
-            if (o.material) o.material.opacity = Math.max(0, o.material.opacity * 0.985);
+            if (o.material) setMaterialOpacity(o.material, Math.max(0, o.material.opacity * 0.985));
           });
           if (effect.graze && effect.age > 0.32 && effect.target?.intact) {
             const p = effect.target.mesh.position;
@@ -2517,7 +2521,7 @@
             const pulse = 1 + Math.sin(effect.age * 20) * 0.18;
             effect.mesh.scale.set(pulse, pulse, 1);
             effect.mesh.traverse(o => {
-              if (o.material) o.material.opacity = Math.max(0, (1 - effect.age / effect.ttl) * 0.78);
+              if (o.material) setMaterialOpacity(o.material, Math.max(0, (1 - effect.age / effect.ttl) * 0.78));
             });
           }
           if (effect.age > effect.ttl || !effect.boss || effect.boss.dead) effect.dead = true;
@@ -2569,7 +2573,7 @@
           const pulse = 1 + Math.sin(effect.age * 55) * 0.12;
           effect.mesh.scale.set(pulse, pulse, 1);
           effect.mesh.traverse(o => {
-            if (o.material) o.material.opacity = Math.max(0, fade * 0.9);
+            if (o.material) setMaterialOpacity(o.material, Math.max(0, fade * 0.9));
           });
           if (!effect.hitDone && effect.age > 0.18) {
             effect.hitDone = true;
@@ -2584,7 +2588,7 @@
             const pulse = 1 + Math.sin(effect.age * 28) * (0.08 + t * 0.12);
             effect.mesh.scale.set(pulse, pulse, 1);
             effect.mesh.traverse(o => {
-              if (o.material) o.material.opacity = Math.max(0, (1 - t) * 0.9);
+              if (o.material) setMaterialOpacity(o.material, Math.max(0, (1 - t) * 0.9));
             });
           }
           if (effect.age > effect.ttl || !effect.boss || effect.boss.dead) effect.dead = true;
@@ -2597,7 +2601,7 @@
             effect.mesh.rotation.x = Math.PI / 2;
             const fade = Math.max(0, 1 - effect.age / effect.ttl);
             effect.mesh.traverse(o => {
-              if (o.material) o.material.opacity = fade * 0.9;
+              if (o.material) setMaterialOpacity(o.material, fade * 0.9);
             });
           } else {
             effect.mesh.visible = false;
@@ -2646,8 +2650,8 @@
           );
           effect.ship.rotation.z = Math.sin(effect.age * 3.0) * 0.08;
           effect.ship.rotation.y = Math.sin(effect.age * 1.8) * 0.12;
-          effect.planetWire.rotation.y += step * 0.25;
-          effect.planetWire.rotation.x += step * 0.08;
+          effect.planet.rotation.y += step * 0.25;
+          effect.planet.rotation.x += step * 0.08;
           camera.position.set(0, 3.3, 10.5);
           camera.lookAt(0, -0.8, -32);
           if (!effect.exploded && effect.age > 4.15) {
@@ -2657,7 +2661,6 @@
             bossFinalFlash(0xffffff, 0.65);
             bossFinalFlash(0xff2a24, 1.1);
             effect.planet.visible = false;
-            effect.planetWire.visible = false;
             announce("PLANET CORE DETONATION");
             noise(0.9, 0.18);
             tone(90, 0.5, "sawtooth", 0.08);

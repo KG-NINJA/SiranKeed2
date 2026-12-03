@@ -91,6 +91,6 @@ Ordinary URLs do not display or calculate structured telemetry.
 
 1. `SPACE FLEET`: enemy formations, star grid, distant allied fleet destruction with polygon debris.
 2. `ASTEROID BELT`: rotating low-poly asteroids, destructible small rocks, large hazards, enemy ships.
-3. `BASE TUNNEL`: wireframe tunnel, gates, turrets, final boss.
+3. `BASE TUNNEL`: colored polygon tunnel, gates, turrets, final boss.
 
 The game is static GitHub Pages compatible. It uses Three.js from CDN via importmap.
