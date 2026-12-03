@@ -15,8 +15,8 @@ function shippedFunction(name) {
 function game(player = { x: 3, y: 0.5, z: 4.2, radius: 0.72 }) {
   const state = { player, mode: 'play', shield: 3, lives: 3, invuln: 0 };
   const effects = [];
-  const names = ['fireBossHeavyLaser', 'bossHeavyLaserHitsPlayer', 'updateEffects', 'playerHit'];
-  const create = new Function('THREE', 'state', 'effects', 'scene', 'createWireMesh',
+  const names = ['setMaterialOpacity', 'fireBossHeavyLaser', 'bossHeavyLaserHitsPlayer', 'updateEffects', 'playerHit'];
+  const create = new Function('THREE', 'state', 'effects', 'scene', 'createPolygonMesh',
     'announce', 'noise', 'tone', 'spawnExplosion', 'sweepList',
     names.map(shippedFunction).join('\n') + `\nreturn { ${names.join(', ')} };`);
   const noop = () => {};
