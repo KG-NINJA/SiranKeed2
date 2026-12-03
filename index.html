@@ -884,14 +884,17 @@
       const group = new THREE.Group();
       const positions = [];
       const colors = [];
+      // Keep opaque walls outside the full movement envelope and turret lanes.
+      const radiusX = 11;
+      const radiusY = 7.5;
       const wallColors = [0x283c65, 0x35426a, 0x403653, 0x293654];
       const addPanel = (a, b, z1, z2, hex) => {
         const color = new THREE.Color(hex);
         const corners = [
-          [Math.cos(a) * 6.4, Math.sin(a) * 4.15, z1],
-          [Math.cos(b) * 6.4, Math.sin(b) * 4.15, z1],
-          [Math.cos(b) * 6.4, Math.sin(b) * 4.15, z2],
-          [Math.cos(a) * 6.4, Math.sin(a) * 4.15, z2]
+          [Math.cos(a) * radiusX, Math.sin(a) * radiusY, z1],
+          [Math.cos(b) * radiusX, Math.sin(b) * radiusY, z1],
+          [Math.cos(b) * radiusX, Math.sin(b) * radiusY, z2],
+          [Math.cos(a) * radiusX, Math.sin(a) * radiusY, z2]
         ];
         for (const index of [0, 1, 2, 0, 2, 3]) {
           positions.push(...corners[index]);
